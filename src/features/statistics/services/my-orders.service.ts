@@ -5,6 +5,7 @@ export interface MyOrderCustomer {
   id?: number;
   name?: string | null;
   phone?: string | null;
+  address?: string | null;
 }
 
 export interface MyOrder {
@@ -20,22 +21,29 @@ export interface MyOrder {
 }
 
 export interface MyOrdersParams {
-  fromDate: string;
-  toDate: string;
+  fromDate?: string;
+  toDate?: string;
+  status?: string;
   page?: number;
   perPage?: number;
+  sort?: string;
 }
 
 export const MY_ORDERS_QUERY_KEY = ['my-orders'] as const;
 export const DEFAULT_ORDERS_PER_PAGE = 15;
 
 export function buildMyOrdersParams(params: MyOrdersParams) {
-  return {
-    from_date: params.fromDate,
-    to_date: params.toDate,
+  const query: Record<string, string | number> = {
     page: params.page ?? 1,
     per_page: params.perPage ?? DEFAULT_ORDERS_PER_PAGE,
   };
+
+  if (params.fromDate) query.from_date = params.fromDate;
+  if (params.toDate) query.to_date = params.toDate;
+  if (params.status?.trim()) query['filter[status]'] = params.status.trim();
+  if (params.sort?.trim()) query.sort = params.sort.trim();
+
+  return query;
 }
 
 function normalizeMyOrdersResponse(
@@ -85,6 +93,10 @@ export function getOrderPhone(order: MyOrder): string {
   return order.phone?.trim() || order.customer?.phone?.trim() || '—';
 }
 
+export function getOrderAddress(order: MyOrder): string {
+  return order.customer?.address?.trim() || '';
+}
+
 export function getOrderStatusLabel(status?: string | null): string {
   switch (status) {
     case 'available':
@@ -103,6 +115,8 @@ export function getOrderStatusLabel(status?: string | null): string {
       return 'Hoàn thành';
     case 'cancelled':
       return 'Đã hủy';
+    case 'recallback':
+      return 'Chăm sóc lại';
     default:
       return status?.trim() || '—';
   }

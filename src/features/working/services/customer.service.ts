@@ -3,12 +3,14 @@ import type { CallTask } from '@/features/working/types/call-task';
 import type { PaginatedResponse } from '@/types';
 
 export const CUSTOMER_TAB_WAITING = 'waiting' as const;
+export const CUSTOMER_TAB_RECALLBACK = 'recallback' as const;
 export const CUSTOMER_TAB_CALLED = 'called' as const;
 export const CUSTOMER_TAB_NON_EXIST = 'non_exist' as const;
 export const CUSTOMER_TAB_RECALL = 'recall' as const;
 
 export type CustomerTab =
   | typeof CUSTOMER_TAB_WAITING
+  | typeof CUSTOMER_TAB_RECALLBACK
   | typeof CUSTOMER_TAB_CALLED
   | typeof CUSTOMER_TAB_NON_EXIST
   | typeof CUSTOMER_TAB_RECALL;
@@ -18,6 +20,10 @@ export const CUSTOMER_TAB_OPTIONS = [
     value: CUSTOMER_TAB_WAITING,
     label: 'Chờ gọi',
     isAvailable: 'available,just_upload',
+  },
+  {
+    value: CUSTOMER_TAB_RECALLBACK,
+    label: 'Chăm sóc lại',
   },
   {
     value: CUSTOMER_TAB_CALLED,
@@ -57,12 +63,18 @@ export interface MyCustomersParams {
 
 export function buildMyCustomersQueryParams(tab: CustomerTab): MyCustomersParams {
   const option = CUSTOMER_TAB_OPTIONS.find((item) => item.value === tab);
+  const isAvailable =
+    option && 'isAvailable' in option ? option.isAvailable : undefined;
 
   return {
-    isAvailable: option?.isAvailable,
+    isAvailable,
     perPage: 'all',
     sort: '-created_at',
   };
+}
+
+export function isCustomerListTab(tab: CustomerTab): boolean {
+  return tab !== CUSTOMER_TAB_RECALLBACK;
 }
 
 function buildMyCustomersParams(params: MyCustomersParams = {}) {

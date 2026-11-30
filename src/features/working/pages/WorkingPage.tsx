@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   HiClock,
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { CopyToClipboardButton } from '@/components/common/CopyToClipboardButton';
 import { CallConfirmModal } from '@/features/working/components/CallConfirmModal';
 import { CallResultModal } from '@/features/working/components/CallResultModal';
+import { RecallbackOrderCard } from '@/features/working/components/RecallbackOrderCard';
 import {
   WaitingCustomerCard,
   WaitingCustomerEmpty,
@@ -18,6 +19,7 @@ import {
 } from '@/features/working/components/WaitingCustomerCard';
 import { useMakeCall } from '@/features/working/hooks/useMakeCall';
 import { useMyCustomers } from '@/features/working/hooks/useMyCustomers';
+import { useMyOrders } from '@/features/statistics/hooks/useMyOrders';
 import {
   MAKE_CALL_STATUS_SUCCESS,
   type MakeCallStatus,
@@ -26,7 +28,9 @@ import { useAuthStore, selectUser } from '@/stores/auth.store';
 import {
   buildMyCustomersQueryParams,
   CUSTOMER_TAB_OPTIONS,
+  CUSTOMER_TAB_RECALLBACK,
   CUSTOMER_TAB_WAITING,
+  isCustomerListTab,
   type CustomerTab,
   type MyCustomersParams,
 } from '@/features/working/services/customer.service';
@@ -37,9 +41,17 @@ import {
   type CallTask,
   type CallTaskStatus,
 } from '@/features/working/types/call-task';
+import { MY_ORDERS_QUERY_KEY } from '@/features/statistics/services/my-orders.service';
 
 const cardClass =
   'rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-xl dark:border-slate-700 dark:bg-slate-800';
+
+const RECALLBACK_ORDERS_PARAMS = {
+  status: 'recallback',
+  page: 1,
+  perPage: 100,
+  sort: '-updated_at',
+} as const;
 
 const statusIcons: Record<string, typeof HiPhone> = {
   available: HiClock,
@@ -81,17 +93,42 @@ export function WorkingPage() {
   const [lastSentCallNote, setLastSentCallNote] = useState<string | null>(null);
   const [reloadTabsOnSelect, setReloadTabsOnSelect] = useState(false);
 
-  const queryParams: MyCustomersParams = buildMyCustomersQueryParams(activeTab);
+  const isWaitingTab = activeTab === CUSTOMER_TAB_WAITING;
+  const isRecallbackTab = activeTab === CUSTOMER_TAB_RECALLBACK;
+  const isCustomerTab = isCustomerListTab(activeTab);
+
+  const queryParams: MyCustomersParams = useMemo(
+    () => buildMyCustomersQueryParams(activeTab),
+    [activeTab],
+  );
+
   const {
     data: tasks = [],
     isLoading,
     isFetching,
     isError,
   } = useMyCustomers(queryParams, {
-    enabled: loadedTabs.has(activeTab),
+    enabled: isCustomerTab && loadedTabs.has(activeTab),
   });
 
+  const {
+    data: recallbackOrdersData,
+    isLoading: isRecallbackLoading,
+    isFetching: isRecallbackFetching,
+    isError: isRecallbackError,
+  } = useMyOrders(RECALLBACK_ORDERS_PARAMS);
+
+  const recallbackOrders = recallbackOrdersData?.data ?? [];
+  const recallbackCount = recallbackOrdersData?.meta.total ?? recallbackOrders.length;
+
   const reloadTab = (tab: CustomerTab) => {
+    if (tab === CUSTOMER_TAB_RECALLBACK) {
+      void queryClient.invalidateQueries({
+        queryKey: [...MY_ORDERS_QUERY_KEY, RECALLBACK_ORDERS_PARAMS],
+      });
+      return;
+    }
+
     void queryClient.invalidateQueries({
       queryKey: [...MY_CUSTOMERS_QUERY_KEY, buildMyCustomersQueryParams(tab)],
     });
@@ -155,8 +192,9 @@ export function WorkingPage() {
     );
   };
 
-  const isWaitingTab = activeTab === CUSTOMER_TAB_WAITING;
-  const isTabLoading = isLoading || (isFetching && tasks.length === 0);
+  const isTabLoading = isRecallbackTab
+    ? isRecallbackLoading || (isRecallbackFetching && recallbackOrders.length === 0)
+    : isLoading || (isFetching && tasks.length === 0);
 
   const handleCall = (task: CallTask) => {
     setActiveCall(task.id);
@@ -172,12 +210,17 @@ export function WorkingPage() {
   return (
     <>
       <h3 className="mb-3 text-base font-semibold">
-        {isWaitingTab ? 'Khách hàng tiếp theo' : 'Danh sách khách hàng'}
+        {isWaitingTab
+          ? 'Khách hàng tiếp theo'
+          : isRecallbackTab
+            ? 'Đơn hàng chăm sóc lại'
+            : 'Danh sách khách hàng'}
       </h3>
 
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {CUSTOMER_TAB_OPTIONS.map((option) => {
           const isActive = activeTab === option.value;
+          const showRecallbackCount = option.value === CUSTOMER_TAB_RECALLBACK;
 
           return (
             <button
@@ -185,25 +228,51 @@ export function WorkingPage() {
               type="button"
               onClick={() => handleTabChange(option.value)}
               className={[
-                'shrink-0 rounded-full px-4 py-2 text-sm font-medium transition-colors',
+                'inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors',
                 isActive
                   ? 'bg-primary text-white shadow-xl'
                   : 'bg-slate-100 text-slate-600 active:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:active:bg-slate-600',
               ].join(' ')}
             >
-              {option.label}
+              <span>{option.label}</span>
+              {showRecallbackCount && (
+                <span
+                  className={[
+                    'min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold leading-none',
+                    isActive
+                      ? 'bg-white/20 text-white'
+                      : 'bg-primary/15 text-primary dark:bg-primary/25',
+                  ].join(' ')}
+                >
+                  {recallbackCount}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
-      {isError && (
+      {(isError || isRecallbackError) && (
         <div className={`${cardClass} mb-3 text-sm text-danger`}>
-          Không thể tải danh sách khách hàng. Vui lòng thử lại.
+          {isRecallbackTab
+            ? 'Không thể tải danh sách đơn hàng. Vui lòng thử lại.'
+            : 'Không thể tải danh sách khách hàng. Vui lòng thử lại.'}
         </div>
       )}
 
-      {isWaitingTab ? (
+      {isRecallbackTab ? (
+        isTabLoading ? (
+          <SkeletonList count={3} />
+        ) : recallbackOrders.length === 0 ? (
+          <div className={`${cardClass} text-center text-sm text-slate-500 dark:text-slate-400`}>
+            Không có đơn hàng chăm sóc lại.
+          </div>
+        ) : (
+          recallbackOrders.map((order) => (
+            <RecallbackOrderCard key={order.id} order={order} />
+          ))
+        )
+      ) : isWaitingTab ? (
         isTabLoading ? (
           <WaitingCustomerSkeleton />
         ) : tasks.length === 0 ? (
