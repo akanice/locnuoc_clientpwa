@@ -126,15 +126,15 @@ export function CallResultModal({
       </div>
 
       <div className="mt-4">
-        <label htmlFor="call-customer-address" className="mb-1.5 block text-sm font-medium">
-          Địa chỉ
+        <label htmlFor="call-note" className="mb-1.5 block text-sm font-medium">
+          Ghi chú
         </label>
         <textarea
-          id="call-customer-address"
-          rows={4}
-          value={formCustomerAddress}
-          onChange={(event) => setFormCustomerAddress(event.target.value)}
-          placeholder="Nhập địa chỉ..."
+          id="call-note"
+          rows={3}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Nhập ghi chú..."
           className={`${inputClassName} resize-none`}
         />
       </div>
@@ -153,15 +153,15 @@ export function CallResultModal({
       </div>
 
       <div className="mt-4">
-        <label htmlFor="call-note" className="mb-1.5 block text-sm font-medium">
-          Ghi chú
+        <label htmlFor="call-customer-address" className="mb-1.5 block text-sm font-medium">
+          Địa chỉ
         </label>
         <textarea
-          id="call-note"
-          rows={3}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          placeholder="Nhập ghi chú..."
+          id="call-customer-address"
+          rows={4}
+          value={formCustomerAddress}
+          onChange={(event) => setFormCustomerAddress(event.target.value)}
+          placeholder="Nhập địa chỉ..."
           className={`${inputClassName} resize-none`}
         />
       </div>
